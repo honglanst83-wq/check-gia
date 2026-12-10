@@ -1,0 +1,33 @@
+services:
+  # Web Java chay bang Docker tren Render, goi mien phi (khong can the tin dung).
+  # Render tu build jar tu code nho Dockerfile multi-stage, khong can commit target/.
+  - type: web
+    name: check-gia-java
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    healthCheckPath: /login
+    envVars:
+      - key: APP_USERNAME
+        value: olivia
+      # Dat mat khau cua ban tren dashboard Render sau khi tao service (Environment).
+      # Khong de mat khau that trong file nay.
+      - key: APP_PASSWORD
+        sync: false
+      # Database that: Postgres tren Supabase (goi mien phi, du lieu khong bi xoa
+      # sau 30 ngay nhu Postgres mien phi cua Render). Dien chuoi JDBC cua Supabase.
+      # Vi du: jdbc:postgresql://db.xxxxx.supabase.co:5432/postgres?sslmode=require
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_DRIVER
+        value: org.postgresql.Driver
+      - key: SPRING_DATASOURCE_USERNAME
+        value: postgres
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      # OCR bang OpenAI vision (tuy chon). Khong co key thi server dung tesseract
+      # da cai san trong Dockerfile de doc gia tu anh.
+      - key: OPENAI_API_KEY
+        sync: false
