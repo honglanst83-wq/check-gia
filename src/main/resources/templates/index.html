@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check Giá Đồ Điện Tử Cũ</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <h1>📦 Check Giá Đồ Điện Tử Cũ</h1>
+  <p class="sub">Nhập giá nhập → web tự quy đổi, tính tổng chi phí và check giá Chợ Tốt / Facebook / Shopee</p>
+  <nav><a href="/lich-su">📋 Lịch sử (<span th:text="${history != null ? history.size() : 0}">0</span>)</a>
+  <a href="/xuat-csv">⬇️ Xuất CSV</a>
+  <a href="/logout" onclick="event.preventDefault(); document.getElementById('logoutForm').submit();">Đăng xuất</a></nav>
+  <form id="logoutForm" method="post" action="/logout" style="display:none"><input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"></form>
+</header>
+
+<main>
+  <div id="rateBar" class="rate-bar">
+    Tỷ giá tham khảo: <span id="ratesText" th:text="'JPY ' + ${rates['JPY']} + ' · USD ' + ${rates['USD']} + ' · CNY ' + ${rates['CNY']} + ' · KRW ' + ${rates['KRW']}"></span>
+    (<span th:text="${ratesDate}">10/12/2026</span>)
+    <button type="button" id="btnRefreshRates">🔄 Cập nhật tỷ giá mới nhất</button>
+    <span id="rateMsg" class="muted"></span>
+  </div>
+
+  <form id="checkForm" method="post" action="/luu" enctype="multipart/form-data">
+    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+    <section class="card">
+      <h2>Bước 1 — Chụp / chọn ảnh sản phẩm</h2>
+      <input type="file" id="photo" name="photo" accept="image/*" capture="environment">
+      <img id="photoPreview" alt="" style="display:none; max-width:100%; margin-top:8px; border-radius:8px">
+      <div>
+        <button type="button" id="btnOcr">🔍 Đọc số trong ảnh</button>
+        <span id="ocrMsg" class="muted">Ảnh có tem giá / hóa đơn thì web sẽ thử tự điền giá nhập và phí bưu chính. Đọc sai thì sửa tay được.</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Bước 2 — Giá nhập</h2>
+      <label>Tên sản phẩm
+        <input type="text" id="productName" name="productName" placeholder="VD: Dell Latitude 7320 i7 16GB 512GB" required>
+      </label>
+      <div class="row">
+        <label>Tiền tệ
+          <select id="currency" name="currency">
+            <option value="JPY" selected>JPY — Yên Nhật</option>
+            <option value="VND">VND — Việt Nam đồng</option>
+            <option value="USD">USD — Đô Mỹ</option>
+            <option value="CNY">CNY — Nhân dân tệ</option>
+            <option value="KRW">KRW — Won Hàn</option>
+          </select>
+        </label>
+        <label>Giá nhập
+          <input type="text" id="importPrice" name="importPrice" inputmode="decimal" placeholder="VD: 47.980 hoặc 49.99" required>
+          <small class="muted">USD/CNY giữ 2 số lẻ (49.99 không thành 4.999).</small>
+        </label>
+        <label>Tỷ giá → VND
+          <input type="text" id="rate" name="rate" inputmode="decimal" th:value="${rates['JPY']}" placeholder="VD: 1.000 là 1000">
+          <small class="muted">Gõ 1.000 hiểu là 1000. Tỷ giá bạn chỉnh tay sẽ được nhớ cho lần sau.</small>
+        </label>
+      </div>
+      <label>Phí dịch vụ / Thuế (% trên giá nhập)
+        <input type="text" id="serviceTaxPct" name="serviceTaxPct" inputmode="decimal" value="0" placeholder="VD: 8">
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Bước 3 — Vận chuyển &amp; phí khác</h2>
+      <div class="row">
+        <label>Phí vận chuyển / kg (VND)
+          <input type="text" id="shipPerKg" name="shipPerKg" inputmode="numeric" placeholder="VD: 180.000">
+          <span class="warn" id="warnShip" style="display:none">⚠️ Chỉ 180đ? Có phải bạn gõ thiếu 3 số 0 (180.000)?</span>
+        </label>
+        <label>Số kg
+          <input type="text" id="weightKg" name="weightKg" inputmode="decimal" placeholder="VD: 1,5">
+        </label>
+        <label>Số lượng (máy)
+          <input type="number" id="quantity" name="quantity" min="1" value="1">
+        </label>
+      </div>
+      <div class="row">
+        <label>Phí bưu chính
+          <input type="text" id="postalAmount" name="postalAmount" inputmode="decimal" placeholder="VD: 1.540">
+          <span class="warn" id="warnPostal" style="display:none">⚠️ Chỉ 180đ? Có phải bạn gõ thiếu 3 số 0 (180.000)?</span>
+        </label>
+        <label>Tiền tệ phí bưu chính
+          <select id="postalCurrency" name="postalCurrency">
+            <option value="VND">VND</option>
+            <option value="JPY" selected>JPY</option>
+            <option value="USD">USD</option>
+            <option value="CNY">CNY</option>
+            <option value="KRW">KRW</option>
+          </select>
+        </label>
+        <label>Cách tính phí bưu chính
+          <select id="postalMode" name="postalMode">
+            <option value="PER_LOT" selected>Tính cho cả lô (chung 1 đơn)</option>
+            <option value="PER_UNIT">Tính trên từng máy</option>
+          </select>
+        </label>
+      </div>
+      <label>Phí khác / Sửa chữa / Đóng gói (VND — tính cho cả lô)
+        <input type="text" id="otherFee" name="otherFee" inputmode="numeric" value="0" placeholder="VD: 200.000 (tiền sạc, vệ sinh...)">
+      </label>
+      <div id="result" class="result" style="display:none"></div>
+      <button type="button" id="btnCalc">🧮 Tính tổng chi phí</button>
+      <button type="button" id="btnReset">🔄 Làm món mới</button>
+    </section>
+
+    <section class="card">
+      <h2>Bước 4 — Check giá thị trường</h2>
+      <p class="muted">Facebook / Chợ Tốt không có API mở nên web không tự lấy giá được — bấm link để mở đúng từ khóa rồi nhập giá bạn thấy vào ô dưới.</p>
+      <div id="searchLinks" class="links"></div>
+      <div id="shortLinks" class="links"></div>
+      <label>Giá thị trường tham khảo (VND, nhiều giá cách nhau bằng dấu phẩy)
+        <input type="text" id="marketPrices" name="marketPrices" placeholder="VD: 9.375.000, 9.900.000">
+      </label>
+      <div id="verdict" class="verdict"></div>
+      <div class="row">
+        <button type="submit">💾 Lưu món này</button>
+        <button type="button" id="btnCopy">📋 Sao chép kết quả</button>
+      </div>
+    </section>
+  </form>
+</main>
+<script th:inline="javascript">
+  window.INIT_RATES = /*[[${rates}]]*/ {JPY:161, USD:25935.8, CNY:3660, KRW:17.6};
+</script>
+<script src="/js/app.js"></script>
+</body>
+</html>

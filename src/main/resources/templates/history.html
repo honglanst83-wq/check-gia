@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch sử — Check Giá Đồ Điện Tử Cũ</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+  <h1>📋 Lịch sử check giá</h1>
+  <nav><a href="/">← Về trang check giá</a> <a href="/xuat-csv">⬇️ Xuất CSV (Excel)</a></nav>
+</header>
+<main>
+  <p class="muted">Lưu tối đa 30 món mới nhất trong database.</p>
+  <div th:if="${history == null or history.isEmpty()}" class="muted">Chưa có món nào được lưu.</div>
+  <div class="card" th:each="c : ${history}">
+    <h3 th:text="${c.productName}">Tên sản phẩm</h3>
+    <p>
+      Giá nhập: <b th:text="${c.importPrice} + ' ' + ${c.currency}">0 JPY</b>
+      · Tỷ giá: <span th:text="${c.exchangeRate}">161</span>
+      · Số lượng: <span th:text="${c.quantity}">1</span><br>
+      Tổng chi phí: <b th:text="${#numbers.formatDecimal(c.totalCostVnd, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b>
+      · Giá vốn/máy: <b th:text="${#numbers.formatDecimal(c.costPerUnitVnd, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</b><br>
+      Giá thị trường trung vị: <span th:text="${#numbers.formatDecimal(c.marketMedianVnd, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</span>
+      · <b th:text="${c.verdict}">—</b>
+      · Giá bán gợi ý: <span th:text="${#numbers.formatDecimal(c.suggestedPriceVnd, 0, 'POINT', 0, 'COMMA')} + 'đ'">0đ</span><br>
+      <small class="muted" th:text="${c.createdAt}">ngày</small>
+    </p>
+    <img th:if="${c.photoPath}" th:src="${c.photoPath}" alt="" style="max-width:220px; border-radius:8px">
+    <form method="post" action="/xoa" onsubmit="return confirm('Xóa món này?')">
+      <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+      <input type="hidden" name="id" th:value="${c.id}">
+      <button type="submit">🗑️ Xóa</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>
